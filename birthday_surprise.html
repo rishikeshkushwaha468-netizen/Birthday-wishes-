@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Birthday Surprise • Shivani Singh</title>
+<style>
+  :root {
+    --bg-dark: #0e0614;
+    --pink: #ff2e93;
+    --magenta: #d91b7e;
+    --soft-pink: #ff85c2;
+    --glass: rgba(255, 255, 255, 0.08);
+    --border: rgba(255, 255, 255, 0.16);
+    --text: #ffffff;
+    --muted: rgba(255, 255, 255, 0.72);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; min-height: 100%;
+    background: radial-gradient(circle at top, #2a0924 0%, var(--bg-dark) 70%);
+    color: var(--text);
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    overflow-x: hidden;
+  }
+  #bgDecorLayer, #fxCanvas {
+    position: fixed; inset: 0; width: 100%; height: 100%;
+    pointer-events: none !important; z-index: 0;
+  }
+  .screen {
+    position: relative; z-index: 10; min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 20px 16px 64px;
+  }
+  .hidden { display: none !important; }
+
+  /* Countdown */
+  .countdown-box {
+    display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+  .cd-unit {
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 133, 194, 0.35);
+    border-radius: 12px; padding: 8px 12px; min-width: 64px; text-align: center;
+    backdrop-filter: blur(10px);
+  }
+  .cd-num { font-size: 20px; font-weight: 800; color: #ff85c2; line-height: 1.1; }
+  .cd-lbl { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+
+  .wish-pill {
+    background: linear-gradient(90deg, rgba(255,46,147,0.22), rgba(217,27,126,0.22));
+    border: 1px solid rgba(255,133,194,0.45);
+    color: #ffd6eb; padding: 8px 16px; border-radius: 999px;
+    font-size: 13px; font-weight: 600; margin-bottom: 18px; text-align: center;
+  }
+
+  /* Keypad Card */
+  .magenta-card {
+    position: relative; z-index: 21; pointer-events: auto;
+    width: 100%; max-width: 340px;
+    background: linear-gradient(160deg, rgba(255,46,147,0.22), rgba(110,12,68,0.42));
+    border: 1px solid rgba(255,133,194,0.45);
+    border-radius: 26px; padding: 22px 18px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.2);
+    backdrop-filter: blur(16px);
+  }
+  .pin-title { text-align: center; font-size: 15px; font-weight: 700; margin-bottom: 12px; }
+  .pin-boxes {
+    display: flex; justify-content: center; gap: 10px; margin-bottom: 14px;
+  }
+  .pin-box {
+    width: 46px; height: 52px; border-radius: 14px;
+    background: #ffffff; color: #b80d65;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 24px; font-weight: 900;
+    box-shadow: 0 6px 16px rgba(0,0,0,0.25);
+  }
+  .pin-status {
+    min-height: 20px; text-align: center; font-size: 12px;
+    color: #ffb3d9; margin-bottom: 12px; font-weight: 600;
+  }
+  .keypad {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+    position: relative; z-index: 25; pointer-events: auto;
+  }
+  .key-btn {
+    height: 54px; border-radius: 16px; border: none;
+    background: #ffffff; color: #1b0714;
+    font-size: 20px; font-weight: 800; cursor: pointer;
+    box-shadow: 0 5px 0 #d4a5be, 0 8px 16px rgba(0,0,0,0.28);
+    touch-action: manipulation; pointer-events: auto;
+    transition: transform 0.08s ease;
+  }
+  .key-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #d4a5be; }
+  .key-btn.fn { background: #ffe3f1; color: #9c0955; font-size: 15px; }
+  .key-btn.ok {
+    grid-column: span 3; height: 48px;
+    background: linear-gradient(90deg, #ff2e93, #ff66b3);
+    color: #fff; box-shadow: 0 5px 0 #9c0955;
+  }
+  .shake { animation: shakeAnim 0.35s ease; }
+  @keyframes shakeAnim {
+    0%,100% { transform: translateX(0); }
+    25% { transform: translateX(-8px); }
+    75% { transform: translateX(8px); }
+  }
+
+  /* Music Toggle */
+  .music-fab {
+    position: fixed; right: 16px; bottom: 16px; z-index: 40;
+    background: rgba(255,46,147,0.92); color: #fff; border: none;
+    border-radius: 999px; padding: 10px 16px; font-weight: 700; font-size: 13px;
+    box-shadow: 0 8px 24px rgba(255,46,147,0.45); cursor: pointer;
+  }
+
+  /* Celebration Page */
+  .cel-wrap { width: 100%; max-width: 520px; text-align: center; }
+  .cel-heading { font-size: 28px; font-weight: 900; margin: 6px 0 4px; color: #ffd6eb; }
+  .cel-sub { font-size: 13px; color: var(--muted); margin-bottom: 16px; }
+  .hero-card {
+    background: var(--glass); border: 1px solid var(--border);
+    border-radius: 22px; padding: 12px; margin-bottom: 18px;
+  }
+  .hero-img {
+    width: 100%; max-height: 260px; object-fit: cover; border-radius: 16px;
+    background: rgba(255,255,255,0.05); display: block;
+  }
+  .hero-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; gap: 8px; }
+  .mini-btn {
+    background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.22);
+    color: #fff; padding: 7px 12px; border-radius: 12px; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+
+  /* Interactive Cake - Seamlessly connected before cutting */
+  .cake-stage {
+    position: relative; width: 240px; height: 200px; margin: 14px auto 14px;
+    cursor: pointer; touch-action: manipulation; user-select: none;
+  }
+  .cake-half {
+    position: absolute; bottom: 16px; width: 120px; height: 150px;
+    transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .cake-left { left: 0; transform-origin: right bottom; }
+  .cake-right { right: 0; transform-origin: left bottom; }
+  .cake-stage.cut .cake-left { transform: translateX(-26px) rotate(-8deg); }
+  .cake-stage.cut .cake-right { transform: translateX(26px) rotate(8deg); }
+  .knife-slash {
+    position: absolute; left: 50%; top: 8px; width: 4px; height: 0;
+    background: linear-gradient(180deg, #fff, #ff85c2, transparent);
+    transform: translateX(-50%); border-radius: 999px;
+    box-shadow: 0 0 18px #ff2e93; opacity: 0; pointer-events: none; z-index: 5;
+  }
+  .cake-stage.cutting .knife-slash {
+    opacity: 1; height: 175px; transition: height 0.35s ease, opacity 0.45s ease 0.25s;
+  }
+  .cake-hint { font-size: 13px; color: #ff9ed0; font-weight: 700; margin-bottom: 14px; }
+
+  .typewriter-box {
+    background: var(--glass); border: 1px solid var(--border);
+    border-radius: 18px; padding: 14px 16px; font-size: 14px; line-height: 1.6;
+    color: #ffe8f3; min-height: 76px; height: auto; overflow: visible;
+    margin-bottom: 14px; word-wrap: break-word;
+  }
+
+  /* Modal & Overlay */
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 60;
+    background: rgba(8, 3, 14, 0.84); backdrop-filter: blur(10px);
+    display: flex; align-items: center; justify-content: center; padding: 16px;
+  }
+  .overlay-page {
+    position: fixed; inset: 0; z-index: 70;
+    background: radial-gradient(circle at top, #2c0927, #0b0410 75%);
+    overflow-y: auto; padding: 18px 14px 60px;
+  }
+  .overlay-top {
+    max-width: 920px; margin: 0 auto 14px;
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+  }
+  .tabs { display: flex; gap: 8px; }
+  .tab-btn {
+    padding: 9px 15px; border-radius: 999px; border: 1px solid var(--border);
+    background: var(--glass); color: #fff; font-weight: 700; font-size: 13px; cursor: pointer;
+  }
+  .tab-btn.active { background: linear-gradient(90deg, #ff2e93, #d91b7e); border-color: transparent; }
+
+  /* Full Video Reel Cinema Player */
+  .reel-player {
+    max-width: 820px; margin: 0 auto 18px;
+    background: #07020b; border: 1px solid rgba(255,133,194,0.35);
+    border-radius: 22px; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+  }
+  .reel-stage {
+    position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; background: #120518;
+  }
+  .reel-img {
+    width: 100%; height: 100%; object-fit: cover;
+    transform-origin: center center;
+    transition: transform 6s ease-in-out, opacity 0.5s ease;
+  }
+  .reel-grain {
+    position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(circle, transparent 55%, rgba(0,0,0,0.65) 100%);
+  }
+  .reel-leak {
+    position: absolute; inset: 0; pointer-events: none; opacity: 0.25;
+    background: linear-gradient(120deg, rgba(255,46,147,0.35), transparent 55%, rgba(255,190,110,0.22));
+  }
+  .reel-subtitle {
+    position: absolute; left: 12px; right: 12px; bottom: 12px;
+    background: rgba(0,0,0,0.68); color: #fff; padding: 8px 12px;
+    border-radius: 12px; font-size: 13px; text-align: center; font-weight: 600;
+  }
+  .reel-controls {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px;
+    background: rgba(255,255,255,0.04);
+  }
+  .reel-progress { flex: 1; min-width: 120px; accent-color: #ff2e93; }
+
+  /* 20-Slot Grid */
+  .mem-grid {
+    max-width: 920px; margin: 14px auto 0;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px;
+  }
+  .mem-card {
+    background: var(--glass); border: 1px solid var(--border);
+    border-radius: 16px; padding: 8px; text-align: center;
+  }
+  .mem-thumb {
+    width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px;
+    background: rgba(255,255,255,0.06); cursor: pointer;
+  }
+  .mem-cap { font-size: 11px; color: var(--muted); margin: 6px 0; }
+
+  /* 10 Gift Boxes */
+  .gift-grid {
+    max-width: 760px; margin: 16px auto 0;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); gap: 14px;
+  }
+  .gift-box {
+    background: linear-gradient(155deg, rgba(255,46,147,0.28), rgba(120,14,72,0.45));
+    border: 1px solid rgba(255,215,120,0.45); border-radius: 18px;
+    padding: 18px 10px; text-align: center; cursor: pointer; transition: transform 0.2s ease;
+  }
+  .gift-box.opened { background: rgba(255,255,255,0.12); border-color: #ff85c2; }
+  .gift-icon { font-size: 30px; }
+  .gift-msg { font-size: 12px; margin-top: 8px; color: #ffe6f2; }
+
+  /* Lightbox */
+  .lightbox {
+    position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,0.92);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px;
+  }
+  .lightbox img { max-width: 95%; max-height: 75vh; border-radius: 16px; }
+</style>
+</head>
+<body>
+<div id="bgDecorLayer"></div>
+<canvas id="fxCanvas"></canvas>
+
+<!-- SCREEN 1: LOCK PAGE -->
+<section id="loginPage" class="screen">
+  <div id="countdownBox" class="countdown-box"></div>
+  <div class="wish-pill">May all your dreams come true!</div>
+
+  <div id="loginCard" class="magenta-card">
+    <div class="pin-title">Enter Passcode</div>
+    <div class="pin-boxes" id="loginPinBoxes"></div>
+    <div class="pin-status" id="loginStatus">4-digit PIN required</div>
+    <div class="keypad">
+      <button type="button" class="key-btn" onclick="pressDigit('login','1')">1</button>
+      <button type="button" class="key-btn" onclick="pressDigit('login','2')">2</button>
+      <button type="button" class="key-btn" onclick="pressDigit('login','3')">3</button>
+      <button type="button" class="key-btn" onclick="pressDigit('login','4')">4</button>
+      <button type="button" class="key-btn" onclick="pressDigit('login','5')">5</button>
+      <button type="button" class="key-btn" onclick="pressDigit('login','6')">6</button>
+      <button type="button" class="key-btn" onclick="pressDigit('login','7')">7</button>
+      <button type="button" class="key-btn" onclick="pressDigit('login','8')">8</button>
+      <button type="button" class="key-btn" onclick="pressDigit('login','9')">9</button>
+      <button type="button" class="key-btn fn" onclick="clearPin('login')">Clear</button>
+      <button type="button" class="key-btn" onclick="pressDigit('login','0')">0</button>
+      <button type="button" class="key-btn fn" onclick="pressBackspace('login')">⌫</button>
+      <button type="button" class="key-btn ok" onclick="submitPin('login')">✓ Unlock</button>
+    </div>
+  </div>
+</section>
+
+<!-- SCREEN 2: CELEBRATION PAGE -->
+<section id="celebrationPage" class="screen hidden">
+  <div class="cel-wrap">
+    <div class="cel-heading">Happy Birthday, Shivani Singh!</div>
+    <div class="cel-sub">25 January 2027 • Tap the cake to cut</div>
+
+    <div class="hero-card">
+      <img id="heroPhoto" class="hero-img" src="" alt="Birthday Photo">
+      <div class="hero-actions">
+        <label class="mini-btn">Change Photo <input type="file" accept="image/*" hidden onchange="handleHeroUpload(event)"></label>
+        <button type="button" class="mini-btn" onclick="openLightbox(getHeroSrc(), 'Shivani Singh')">Full View</button>
+        <button type="button" class="mini-btn" onclick="lockAgain()">Lock Again</button>
+      </div>
+    </div>
+
+    <div id="cakeStage" class="cake-stage" onclick="triggerCakeCut()">
+      <div class="knife-slash"></div>
+      <svg class="cake-half cake-left" viewBox="0 0 120 150">
+        <path d="M12 58 H120 V134 Q120 142 112 142 H20 Q12 142 12 134 Z" fill="#ff3e9d"/>
+        <path d="M12 54 Q12 42 24 42 H120 V68 H12 Z" fill="#ffd6eb"/>
+        <rect x="64" y="14" width="10" height="30" rx="4" fill="#fff"/>
+        <ellipse cx="69" cy="9" rx="5" ry="7" fill="#ffbe0b"/>
+      </svg>
+      <svg class="cake-half cake-right" viewBox="0 0 120 150">
+        <path d="M0 58 H108 V134 Q108 142 100 142 H8 Q0 142 0 134 Z" fill="#e61c82"/>
+        <path d="M0 42 H96 Q108 42 108 54 V68 H0 Z" fill="#ffc2e2"/>
+        <rect x="46" y="14" width="10" height="30" rx="4" fill="#fff"/>
+        <ellipse cx="51" cy="9" rx="5" ry="7" fill="#ffbe0b"/>
+      </svg>
+    </div>
+    <div class="cake-hint">Touch / Tap the cake to slice &amp; unlock memories</div>
+
+    <div id="typewriterBox" class="typewriter-box"></div>
+  </div>
+</section>
+
+<!-- SECOND PASSCODE MODAL (2501) -->
+<div id="memoriesPinModal" class="modal-backdrop hidden" onclick="if(event.target===this)closeMemoriesPin()">
+  <div id="memoriesPinCard" class="magenta-card">
+    <div class="pin-title">Unlock Special Memories</div>
+    <div class="pin-boxes" id="memPinBoxes"></div>
+    <div class="pin-status" id="memStatus">Hint: DDMM of birthday</div>
+    <div class="keypad">
+      <button type="button" class="key-btn" onclick="pressDigit('mem','1')">1</button>
+      <button type="button" class="key-btn" onclick="pressDigit('mem','2')">2</button>
+      <button type="button" class="key-btn" onclick="pressDigit('mem','3')">3</button>
+      <button type="button" class="key-btn" onclick="pressDigit('mem','4')">4</button>
+      <button type="button" class="key-btn" onclick="pressDigit('mem','5')">5</button>
+      <button type="button" class="key-btn" onclick="pressDigit('mem','6')">6</button>
+      <button type="button" class="key-btn" onclick="pressDigit('mem','7')">7</button>
+      <button type="button" class="key-btn" onclick="pressDigit('mem','8')">8</button>
+      <button type="button" class="key-btn" onclick="pressDigit('mem','9')">9</button>
+      <button type="button" class="key-btn fn" onclick="clearPin('mem')">Clear</button>
+      <button type="button" class="key-btn" onclick="pressDigit('mem','0')">0</button>
+      <button type="button" class="key-btn fn" onclick="pressBackspace('mem')">⌫</button>
+      <button type="button" class="key-btn ok" onclick="submitPin('mem')">✓ Unlock Memories</button>
+    </div>
+    <div style="text-align:center;margin-top:10px;">
+      <button type="button" class="mini-btn" onclick="closeMemoriesPin()">✕ Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- FULL-SCREEN OVERLAY: 20-SLOT MEMORIES & 10 GIFT BOXES -->
+<div id="giftBoxesOverlay" class="overlay-page hidden">
+  <div class="overlay-top">
+    <div class="tabs">
+      <button type="button" id="tabMemories" class="tab-btn active" onclick="switchTab('memories')">✨ Special Memories (20)</button>
+      <button type="button" id="tabGifts" class="tab-btn" onclick="switchTab('gifts')">🎁 10 Gift Boxes</button>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <label class="mini-btn">+ Add Photos <input type="file" accept="image/*" multiple hidden onchange="handleMultiUpload(event)"></label>
+      <button type="button" class="mini-btn" onclick="closeOverlay()">✕ Close</button>
+    </div>
+  </div>
+
+  <div id="memoriesSection">
+    <div class="reel-player">
+      <div class="reel-stage">
+        <img id="reelImg" class="reel-img" src="" alt="Memory Reel">
+        <div class="reel-leak"></div>
+        <div class="reel-grain"></div>
+        <div id="reelSub" class="reel-subtitle">Memory 01 / 20</div>
+      </div>
+      <div class="reel-controls">
+        <button type="button" class="mini-btn" id="reelPlayBtn" onclick="toggleReelPlay()">⏸ Pause</button>
+        <button type="button" class="mini-btn" onclick="prevReel()">◀</button>
+        <button type="button" class="mini-btn" onclick="nextReel()">▶</button>
+        <input id="reelProgress" class="reel-progress" type="range" min="0" max="19" value="0" oninput="seekReel(this.value)">
+        <button type="button" class="mini-btn" id="speedBtn" onclick="cycleSpeed()">1x</button>
+        <span id="reelCounter" style="font-size:12px;font-weight:700;">01 / 20</span>
+      </div>
+    </div>
+    <div id="memoriesGrid" class="mem-grid"></div>
+  </div>
+
+  <div id="giftsSection" class="hidden">
+    <div style="max-width:760px;margin:0 auto 10px;display:flex;justify-content:space-between;align-items:center;">
+      <span style="font-size:14px;font-weight:700;">10 Surprise Gift Boxes</span>
+      <button type="button" class="mini-btn" onclick="openAllGifts()">Open All</button>
+    </div>
+    <div id="giftsGrid" class="gift-grid"></div>
+  </div>
+</div>
+
+<!-- LIGHTBOX -->
+<div id="lightbox" class="lightbox hidden" onclick="if(event.target===this)closeLightbox()">
+  <img id="lightboxImg" src="" alt="Preview">
+  <div id="lightboxCap" style="margin-top:10px;font-size:14px;color:#ffd6eb;"></div>
+  <button type="button" class="mini-btn" style="margin-top:12px;" onclick="closeLightbox()">✕ Close</button>
+</div>
+
+<button type="button" id="musicBtn" class="music-fab" onclick="toggleMusic()">♪ Music: OFF</button>
+
+<script>
+const SECRET_PIN = '7492';
+const MEMORIES_PIN = '2501';
+const TARGET_DATE = new Date(2027, 0, 25, 0, 0, 0).getTime();
+
+const MEMORY_CAPTIONS = [
+  'Golden smile • Frame 01', 'Unforgettable laugh • Frame 02', 'Sunset vibes • Frame 03', 'Pure grace • Frame 04',
+  'Sweetest chapter • Frame 05', 'Candid magic • Frame 06', 'Endless joy • Frame 07', 'Sparkling eyes • Frame 08',
+  'Festive glow • Frame 09', 'Timeless bond • Frame 10', 'Dreamy hour • Frame 11', 'Heartfelt moment • Frame 12',
+  'Radiant energy • Frame 13', 'Cherished day • Frame 14', 'Little things • Frame 15', 'Brightest star • Frame 16',
+  'Warmest memories • Frame 17', 'Celebration mood • Frame 18', 'Forever classic • Frame 19', 'Birthday finale • Frame 20'
+];
+
+const GIFT_MESSAGES = [
+  'Unlimited smiles for 2027!', 'A sky full of shooting stars.', 'Peace, health & big wins.',
+  'Every dream coming true.', 'Warm hugs & loyal friends.', 'Adventure & new places.',
+  'Sweetest desserts all year.', 'Confidence in every step.', 'Endless laughter & music.',
+  'Happy Birthday, Shivani!'
+];
+
+function makePlaceholder(label, hue) {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500">' +
+    '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">' +
+    '<stop offset="0%" stop-color="hsl(' + hue + ',85%,22%)"/>' +
+    '<stop offset="100%" stop-color="hsl(' + ((hue+45)%360) + ',90%,48%)"/>' +
+    '</linearGradient></defs>' +
+    '<rect width="800" height="500" fill="url(#g)"/>' +
+    '<text x="50%" y="48%" dominant-baseline="middle" text-anchor="middle" fill="#fff" font-size="38" font-family="sans-serif" font-weight="700">' + label + '</text>' +
+    '<text x="50%" y="60%" dominant-baseline="middle" text-anchor="middle" fill="#ffd6eb" font-size="22" font-family="sans-serif">Shivani Singh • 25/01/2027</text>' +
+    '</svg>';
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+
+let pins = { login: '', mem: '' };
+let heroPhoto = makePlaceholder('Shivani Singh', 330);
+let memoryPhotos = Array.from({ length: 20 }, (_, i) => makePlaceholder('Memory ' + String(i+1).padStart(2,'0'), 310 + i * 7));
+let openedGifts = new Set();
+let reelIndex = 0;
+let reelTimer = null;
+let reelPlaying = true;
+let reelSpeeds = [1, 1.5, 2];
+let speedIdx = 0;
+let audioCtx = null;
+let musicOn = false;
+let musicTimer = null;
+let twTimer = null;
+
+function updateCountdown() {
+  const box = document.getElementById('countdownBox');
+  if (!box) return;
+  const diff = Math.max(0, TARGET_DATE - Date.now());
+  const d = Math.floor(diff / 86400000);
+  const h = Math.floor((diff % 86400000) / 3600000);
+  const m = Math.floor((diff % 3600000) / 60000);
+  const s = Math.floor((diff % 60000) / 1000);
+  const fmt = n => String(n).padStart(2, '0');
+  box.innerHTML =
+    '<div class="cd-unit"><div class="cd-num">' + d + '</div><div class="cd-lbl">Days</div></div>' +
+    '<div class="cd-unit"><div class="cd-num">' + fmt(h) + '</div><div class="cd-lbl">Hours</div></div>' +
+    '<div class="cd-unit"><div class="cd-num">' + fmt(m) + '</div><div class="cd-lbl">Min</div></div>' +
+    '<div class="cd-unit"><div class="cd-num">' + fmt(s) + '</div><div class="cd-lbl">Sec</div></div>';
+}
+
+function safeGet(key) {
+  try { return localStorage.getItem(key); } catch (e) { return null; }
+}
+function safeSet(key, val) {
+  try { localStorage.setItem(key, val); } catch (e) {}
+}
+
+function probeImage(url, onOk) {
+  const img = new Image();
+  img.onload = () => onOk(url);
+  img.src = url;
+}
+
+function loadSavedState() {
+  const savedHero = safeGet('shivani_hero_photo');
+  if (savedHero) heroPhoto = savedHero;
+  const savedMems = safeGet('shivani_memories_20');
+  if (savedMems) {
+    try {
+      const arr = JSON.parse(savedMems);
+      if (Array.isArray(arr) && arr.length === 20) memoryPhotos = arr;
+    } catch (e) {}
+  }
+  probeImage('images/hero.jpg', (url) => {
+    heroPhoto = url;
+    renderHero();
+  });
+  for (let i = 0; i < 20; i++) {
+    const idx = i;
+    const url = 'images/' + (i + 1) + '.jpg';
+    probeImage(url, (okUrl) => {
+      memoryPhotos[idx] = okUrl;
+      if (!document.getElementById('giftBoxesOverlay').classList.contains('hidden')) {
+        renderMemoriesGrid();
+      }
+    });
+  }
+}
+
+function renderPinBoxes(type) {
+  const el = document.getElementById(type === 'login' ? 'loginPinBoxes' : 'memPinBoxes');
+  if (!el) return;
+  const val = pins[type];
+  el.innerHTML = Array.from({ length: 4 }, (_, i) =>
+    '<div class="pin-box">' + (i < val.length ? '•' : '') + '</div>'
+  ).join('');
+}
+
+window.pressDigit = function(type, d) {
+  if (pins[type].length >= 4) return;
+  pins[type] += d;
+  renderPinBoxes(type);
+  if (pins[type].length === 4) submitPin(type);
+};
+window.pressBackspace = function(type) {
+  pins[type] = pins[type].slice(0, -1);
+  renderPinBoxes(type);
+};
+window.clearPin = function(type) {
+  pins[type] = '';
+  renderPinBoxes(type);
+};
+window.submitPin = function(type) {
+  const expected = type === 'login' ? SECRET_PIN : MEMORIES_PIN;
+  const statusEl = document.getElementById(type === 'login' ? 'loginStatus' : 'memStatus');
+  const cardEl = document.getElementById(type === 'login' ? 'loginCard' : 'memoriesPinCard');
+  if (pins[type] === expected) {
+    pins[type] = '';
+    renderPinBoxes(type);
+    statusEl.textContent = 'Unlocked!';
+    if (type === 'login') {
+      document.getElementById('loginPage').classList.add('hidden');
+      document.getElementById('celebrationPage').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      renderHero();
+      startTypewriter();
+      burstConfetti(45);
+    } else {
+      closeMemoriesPin();
+      openOverlay('memories');
+    }
+  } else {
+    statusEl.textContent = 'Wrong PIN, try again';
+    cardEl.classList.remove('shake');
+    void cardEl.offsetWidth;
+    cardEl.classList.add('shake');
+    pins[type] = '';
+    renderPinBoxes(type);
+  }
+};
+
+function renderHero() {
+  const el = document.getElementById('heroPhoto');
+  if (el) el.src = heroPhoto;
+}
+function getHeroSrc() { return heroPhoto; }
+window.handleHeroUpload = function(e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    heroPhoto = reader.result;
+    safeSet('shivani_hero_photo', heroPhoto);
+    renderHero();
+  };
+  reader.readAsDataURL(file);
+};
+
+window.triggerCakeCut = function() {
+  const stage = document.getElementById('cakeStage');
+  stage.classList.add('cutting', 'cut');
+  burstConfetti(60);
+  playChime(660);
+  setTimeout(() => {
+    openMemoriesPin();
+  }, 850);
+};
+
+window.openMemoriesPin = function() {
+  pins.mem = '';
+  renderPinBoxes('mem');
+  document.getElementById('memStatus').textContent = 'Hint: DDMM of birthday';
+  document.getElementById('memoriesPinModal').classList.remove('hidden');
+};
+window.closeMemoriesPin = function() {
+  document.getElementById('memoriesPinModal').classList.add('hidden');
+};
+
+window.lockAgain = function() {
+  document.getElementById('cakeStage').classList.remove('cutting', 'cut');
+  document.getElementById('giftBoxesOverlay').classList.add('hidden');
+  document.getElementById('celebrationPage').classList.add('hidden');
+  document.getElementById('loginPage').classList.remove('hidden');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+
+window.openOverlay = function(tab) {
+  document.getElementById('giftBoxesOverlay').classList.remove('hidden');
+  switchTab(tab || 'memories');
+  renderMemoriesGrid();
+  renderGiftsGrid();
+  startReelTimer();
+};
+window.closeOverlay = function() {
+  stopReelTimer();
+  document.getElementById('giftBoxesOverlay').classList.add('hidden');
+};
+window.switchTab = function(tab) {
+  const isMem = tab === 'memories';
+  document.getElementById('tabMemories').classList.toggle('active', isMem);
+  document.getElementById('tabGifts').classList.toggle('active', !isMem);
+  document.getElementById('memoriesSection').classList.toggle('hidden', !isMem);
+  document.getElementById('giftsSection').classList.toggle('hidden', isMem);
+};
+
+function renderMemoriesGrid() {
+  const grid = document.getElementById('memoriesGrid');
+  grid.innerHTML = memoryPhotos.map((src, i) =>
+    '<div class="mem-card">' +
+      '<img class="mem-thumb" src="' + src + '" onclick="openLightbox(memoryPhotos[' + i + '], MEMORY_CAPTIONS[' + i + '])">' +
+      '<div class="mem-cap">' + MEMORY_CAPTIONS[i] + '</div>' +
+      '<label class="mini-btn" style="display:inline-block;">Replace <input type="file" accept="image/*" hidden onchange="replaceMemory(' + i + ', event)"></label>' +
+    '</div>'
+  ).join('');
+  updateReelFrame();
+}
+
+window.replaceMemory = function(i, e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    memoryPhotos[i] = reader.result;
+    safeSet('shivani_memories_20', JSON.stringify(memoryPhotos));
+    renderMemoriesGrid();
+  };
+  reader.readAsDataURL(file);
+};
+
+window.handleMultiUpload = function(e) {
+  const files = Array.from(e.target.files || []).slice(0, 20);
+  if (!files.length) return;
+  let idx = 0;
+  files.forEach((file, i) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      memoryPhotos[i % 20] = reader.result;
+      idx++;
+      if (idx === files.length) {
+        safeSet('shivani_memories_20', JSON.stringify(memoryPhotos));
+        renderMemoriesGrid();
+      }
+    };
+    reader.readAsDataURL(file);
+  });
+};
+
+function updateReelFrame() {
+  const img = document.getElementById('reelImg');
+  img.src = memoryPhotos[reelIndex];
+  const scales = [1.04, 1.12, 1.08, 1.15];
+  const tx = ((reelIndex % 3) - 1) * 2;
+  img.style.transform = 'scale(' + scales[reelIndex % scales.length] + ') translateX(' + tx + '%)';
+  document.getElementById('reelSub').textContent = MEMORY_CAPTIONS[reelIndex];
+  document.getElementById('reelProgress').value = reelIndex;
+  document.getElementById('reelCounter').textContent = String(reelIndex + 1).padStart(2, '0') + ' / 20';
+}
+function startReelTimer() {
+  stopReelTimer();
+  if (!reelPlaying) return;
+  const ms = Math.round(3200 / reelSpeeds[speedIdx]);
+  reelTimer = setInterval(() => {
+    reelIndex = (reelIndex + 1) % 20;
+    updateReelFrame();
+    if (musicOn) playChime(520 + (reelIndex % 5) * 70);
+  }, ms);
+}
+function stopReelTimer() {
+  if (reelTimer) { clearInterval(reelTimer); reelTimer = null; }
+}
+window.toggleReelPlay = function() {
+  reelPlaying = !reelPlaying;
+  document.getElementById('reelPlayBtn').textContent = reelPlaying ? '⏸ Pause' : '▶ Play';
+  startReelTimer();
+};
+window.prevReel = function() { reelIndex = (reelIndex + 19) % 20; updateReelFrame(); };
+window.nextReel = function() { reelIndex = (reelIndex + 1) % 20; updateReelFrame(); };
+window.seekReel = function(v) { reelIndex = Number(v) || 0; updateReelFrame(); };
+window.cycleSpeed = function() {
+  speedIdx = (speedIdx + 1) % reelSpeeds.length;
+  document.getElementById('speedBtn').textContent = reelSpeeds[speedIdx] + 'x';
+  startReelTimer();
+};
+
+function renderGiftsGrid() {
+  const grid = document.getElementById('giftsGrid');
+  grid.innerHTML = GIFT_MESSAGES.map((msg, i) => {
+    const open = openedGifts.has(i);
+    return '<div class="gift-box ' + (open ? 'opened' : '') + '" onclick="openGift(' + i + ')">' +
+      '<div class="gift-icon">' + (open ? '💖' : '🎁') + '</div>' +
+      '<div style="font-weight:800;font-size:13px;margin-top:6px;">Gift #' + (i+1) + '</div>' +
+      '<div class="gift-msg">' + (open ? msg : 'Tap to unwrap') + '</div>' +
+    '</div>';
+  }).join('');
+}
+window.openGift = function(i) {
+  openedGifts.add(i);
+  renderGiftsGrid();
+  burstConfetti(18);
+  playChime(780);
+};
+window.openAllGifts = function() {
+  for (let i = 0; i < 10; i++) openedGifts.add(i);
+  renderGiftsGrid();
+  burstConfetti(40);
+};
+
+window.openLightbox = function(src, cap) {
+  document.getElementById('lightboxImg').src = src;
+  document.getElementById('lightboxCap').textContent = cap || '';
+  document.getElementById('lightbox').classList.remove('hidden');
+};
+window.closeLightbox = function() {
+  document.getElementById('lightbox').classList.add('hidden');
+};
+
+function startTypewriter() {
+  const text = 'Happy Birthday Shivani Singh! Har din nayi khushi, nayi muskaan aur sapno ki nayi udaan lekar aaye.';
+  const box = document.getElementById('typewriterBox');
+  if (!box) return;
+  if (twTimer) clearInterval(twTimer);
+  box.textContent = '';
+  let i = 0;
+  twTimer = setInterval(() => {
+    box.textContent += text[i++];
+    if (i >= text.length) {
+      clearInterval(twTimer);
+      twTimer = null;
+    }
+  }, 30);
+}
+
+function playChime(freq) {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.05, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.45);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + 0.46);
+  } catch (e) {}
+}
+
+window.toggleMusic = function() {
+  musicOn = !musicOn;
+  document.getElementById('musicBtn').textContent = musicOn ? '♪ Music: ON' : '♪ Music: OFF';
+  if (musicOn) {
+    const notes = [523.25, 587.33, 659.25, 783.99, 659.25, 587.33];
+    let n = 0;
+    playChime(notes[0]);
+    musicTimer = setInterval(() => playChime(notes[(++n) % notes.length]), 900);
+  } else if (musicTimer) {
+    clearInterval(musicTimer);
+    musicTimer = null;
+  }
+};
+
+/* Confetti Canvas */
+const canvas = document.getElementById('fxCanvas');
+const ctx = canvas.getContext('2d');
+let particles = [];
+function resizeCanvas() { canvas.width = innerWidth; canvas.height = innerHeight; }
+addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+function burstConfetti(count) {
+  const colors = ['#ff2e93', '#ff85c2', '#ffd166', '#ffffff', '#c77dff'];
+  for (let i = 0; i < count; i++) {
+    particles.push({
+      x: canvas.width / 2 + (Math.random() - 0.5) * 140,
+      y: canvas.height / 2 + (Math.random() - 0.5) * 80,
+      vx: (Math.random() - 0.5) * 10,
+      vy: -Math.random() * 9 - 2,
+      size: Math.random() * 7 + 4,
+      color: colors[i % colors.length],
+      life: 70 + Math.random() * 30
+    });
+  }
+}
+(function loopFx() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  particles = particles.filter(p => p.life > 0);
+  for (const p of particles) {
+    p.x += p.vx; p.y += p.vy; p.vy += 0.22; p.life--;
+    ctx.fillStyle = p.color;
+    ctx.fillRect(p.x, p.y, p.size, p.size * 0.65);
+  }
+  requestAnimationFrame(loopFx);
+})();
+
+document.addEventListener('keydown', e => {
+  const memOpen = !document.getElementById('memoriesPinModal').classList.contains('hidden');
+  const type = memOpen ? 'mem' : 'login';
+  if (/^[0-9]$/.test(e.key)) pressDigit(type, e.key);
+  else if (e.key === 'Backspace') pressBackspace(type);
+  else if (e.key === 'Enter') submitPin(type);
+});
+
+updateCountdown();
+setInterval(updateCountdown, 1000);
+try { loadSavedState(); } catch (e) {}
+try { renderPinBoxes('login'); renderPinBoxes('mem'); } catch (e) {}
+</script>
+</body>
+</html>
